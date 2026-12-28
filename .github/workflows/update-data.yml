@@ -1,5 +1,7 @@
 name: Update Football History data
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '17 */6 * * *'
