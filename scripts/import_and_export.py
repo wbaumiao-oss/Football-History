@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import csv,io,json,sqlite3,urllib.request
+import csv,io,json,sqlite3,urllib.request,time
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; DB=ROOT/"data/football_history.sqlite3"; OUT=ROOT/"data/matches.json"
@@ -38,16 +38,33 @@ def main():
   print("OpenFootball matches:",total)
  except Exception as e:print("WARN OpenFootball tree:",e)
  try:
-  season=datetime.now(timezone.utc).year; total=0
-  for y in (season-1,season):
+  season=datetime.now(timezone.utc).year; total=0; league_total=0
+  leagues=json.loads(get(f"https://api.openligadb.de/getavailableleagues/{season}"))
+  seen=set()
+  for league in leagues:
+   shortcut=league.get("leagueShortcut")
+   league_season=str(league.get("leagueSeason") or season)
+   name=league.get("leagueName") or shortcut or "League"
+   sport=league.get("sport") or {}
+   sport_name=str(sport.get("sportName") or "").lower() if isinstance(sport,dict) else ""
+   if not shortcut or (sport_name and not any(x in sport_name for x in ("football","soccer","fußball","fussball"))):continue
+   key=(shortcut,league_season)
+   if key in seen:continue
+   seen.add(key); league_total+=1
    try:
-    data=json.loads(get(f"https://api.openligadb.de/getmatchdata/bl1/{y}"))
+    data=json.loads(get(f"https://api.openligadb.de/getmatchdata/{shortcut}/{league_season}"))
     for m in data:
-     res=m.get("matchResults") or []; fin=next((x for x in res if x.get("resultTypeID")==2),res[-1] if res else {})
-     put("openligadb",m.get("matchID"),(m.get("matchDateTimeUTC") or "")[:10],m.get("leagueName","Bundesliga"),str(y),m.get("team1",{}).get("teamName"),m.get("team2",{}).get("teamName"),fin.get("pointsTeam1"),fin.get("pointsTeam2"),"final" if fin else "scheduled");total+=1
-   except Exception as e:print("WARN OpenLigaDB",y,e)
-  print("OpenLigaDB matches:",total)
+     res=m.get("matchResults") or []
+     fin=next((x for x in res if x.get("resultTypeID")==2),res[-1] if res else {})
+     team1=m.get("team1") or {}; team2=m.get("team2") or {}
+     match_date=(m.get("matchDateTimeUTC") or m.get("matchDateTime") or "")[:10]
+     put("openligadb",m.get("matchID"),match_date,m.get("leagueName") or name,league_season,team1.get("teamName"),team2.get("teamName"),fin.get("pointsTeam1"),fin.get("pointsTeam2"),"final" if m.get("matchIsFinished") else "scheduled")
+     total+=1
+    time.sleep(1.05)
+   except Exception as e:print("WARN OpenLigaDB",shortcut,league_season,e)
+  print("OpenLigaDB current-season leagues:",league_total,"matches:",total)
  except Exception as e:print("WARN OpenLigaDB:",e)
+
  con.commit()
  rows=con.execute("SELECT match_date,competition,home_team,away_team,home_score,away_score,status,season,source FROM matches WHERE match_date>='1950-01-01' ORDER BY match_date DESC").fetchall()
  matches=[{"date":d,"comp":c,"home":h,"away":a,"score":f"{hs} – {aws}" if hs is not None and aws is not None else "—","status":s,"season":se,"source":so} for d,c,h,a,hs,aws,s,se,so in rows]
