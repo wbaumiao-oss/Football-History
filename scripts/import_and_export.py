@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-import csv,io,json,sqlite3,urllib.request,time
+import csv,io,json,os,sqlite3,urllib.request,time
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; DB=ROOT/"data/football_history.sqlite3"; OUT=ROOT/"data/matches.json"
 UA="FootballHistory/1.0 (public open-data archive)"
 def get(url):
- req=urllib.request.Request(url,headers={"User-Agent":UA})
+ headers={"User-Agent":UA}
+ token=os.environ.get("GITHUB_TOKEN")
+ if token:headers["Authorization"]="Bearer "+token
+ req=urllib.request.Request(url,headers=headers)
  with urllib.request.urlopen(req,timeout=45) as r:return r.read()
 def main():
  DB.parent.mkdir(exist_ok=True); con=sqlite3.connect(DB); con.executescript((ROOT/"scripts/schema.sql").read_text())
