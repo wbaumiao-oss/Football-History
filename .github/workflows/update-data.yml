@@ -2,6 +2,8 @@ name: Update Football History data
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'data/matches.json'
   workflow_dispatch:
   schedule:
     - cron: '17 */6 * * *'
@@ -17,9 +19,11 @@ jobs:
       - name: Download importer without Git checkout
         run: |
           mkdir -p scripts data
-          curl -fsSL https://raw.githubusercontent.com/wbaumiao-oss/Football-History/main/scripts/import_and_export.py -o scripts/import_and_export.py
-          curl -fsSL https://raw.githubusercontent.com/wbaumiao-oss/Football-History/main/scripts/schema.sql -o scripts/schema.sql
+          curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/import_and_export.py -o scripts/import_and_export.py
+          curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/schema.sql -o scripts/schema.sql
       - name: Import public datasets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/import_and_export.py
       - name: Publish archive through GitHub Contents API
         env:
