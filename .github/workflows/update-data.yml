@@ -11,20 +11,31 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main branch
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Import available public datasets
-        run: python scripts/import_and_export.py
-      - name: Commit refreshed archive
+      - name: Download importer without Git checkout
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/matches.json data/football_history.sqlite3
-          git diff --cached --quiet || git commit -m "Update football results archive"
-          git push
+          mkdir -p scripts data
+          curl -fsSL https://raw.githubusercontent.com/wbaumiao-oss/Football-History/main/scripts/import_and_export.py -o scripts/import_and_export.py
+          curl -fsSL https://raw.githubusercontent.com/wbaumiao-oss/Football-History/main/scripts/schema.sql -o scripts/schema.sql
+      - name: Import public datasets
+        run: python scripts/import_and_export.py
+      - name: Publish archive through GitHub Contents API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PY'
+          import os, json, base64, urllib.request
+          repo = "wbaumiao-oss/Football-History"
+          path = "data/matches.json"
+          token = os.environ["GH_TOKEN"]
+          api = "https://api.github.com/repos/" + repo + "/contents/" + path
+          headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "FootballHistory"}
+          req = urllib.request.Request(api + "?ref=main", headers=headers)
+          with urllib.request.urlopen(req) as r: current = json.load(r)
+          with open(path, "rb") as f: content = base64.b64encode(f.read()).decode()
+          body = {"message": "Update football results archive", "content": content, "sha": current["sha"], "branch": "main"}
+          req = urllib.request.Request(api, data=json.dumps(body).encode(), headers={**headers, "Content-Type":"application/json"}, method="PUT")
+          with urllib.request.urlopen(req) as r: print("Archive published:", r.status)
+          PY
