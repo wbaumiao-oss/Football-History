@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import csv,io,json,os,sqlite3,urllib.request,time
+import csv,io,json,os,sqlite3,urllib.request,time,zipfile
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; DB=ROOT/"data/football_history.sqlite3"; OUT=ROOT/"data/matches.json"
@@ -28,18 +28,19 @@ def main():
   print("International matches:",n)
  except Exception as e:print("WARN international dataset:",e)
  try:
-  tree=json.loads(get("https://api.github.com/repos/openfootball/football.json/git/trees/master?recursive=1"))
-  paths=[x["path"] for x in tree.get("tree",[]) if x["path"].endswith(".json") and x["path"][:4].isdigit() and x["path"][:4]>="1950" and "/" in x["path"]]
+  archive=zipfile.ZipFile(io.BytesIO(get("https://codeload.github.com/openfootball/football.json/zip/refs/heads/master")))
+  paths=[p for p in archive.namelist() if p.endswith(".json") and len(p.split("/"))>=3 and p.split("/")[1][:4].isdigit() and p.split("/")[1][:4]>="1950"]
   total=0
   for p in paths:
    try:
-    data=json.loads(get("https://raw.githubusercontent.com/openfootball/football.json/master/"+p)); season=p.split("/")[0]; comp=data.get("name",p.split("/")[-1])
+    data=json.loads(archive.read(p).decode("utf-8")); season=p.split("/")[1]; comp=data.get("name",p.split("/")[-1])
     for i,m in enumerate(data.get("matches",[])):
      sc=m.get("score") or {}; ft=sc.get("ft") or []; hs=ft[0] if len(ft)>0 else None; aws=ft[1] if len(ft)>1 else None
      put("openfootball-json",m.get("id") or f"{p}-{i}",m.get("date"),comp,season,m.get("team1"),m.get("team2"),hs,aws,"final" if hs is not None and aws is not None else "scheduled");total+=1
    except Exception as e:print("WARN",p,e)
-  print("OpenFootball matches:",total)
- except Exception as e:print("WARN OpenFootball tree:",e)
+  print("OpenFootball files:",len(paths),"matches:",total)
+ except Exception as e:print("WARN OpenFootball archive:",e)
+
  try:
   season=datetime.now(timezone.utc).year; total=0; league_total=0
   leagues=json.loads(get(f"https://api.openligadb.de/getavailableleagues/{season}"))
