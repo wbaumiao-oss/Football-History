@@ -33,9 +33,19 @@ def main():
   total=0
   for p in paths:
    try:
-    data=json.loads(archive.read(p).decode("utf-8")); season=p.split("/")[1]; comp=data.get("name",p.split("/")[-1])
-    for i,m in enumerate(data.get("matches",[])):
-     sc=m.get("score") or {}; ft=sc.get("ft") or []; hs=ft[0] if len(ft)>0 else None; aws=ft[1] if len(ft)>1 else None
+    data=json.loads(archive.read(p).decode("utf-8")); season=p.split("/")[1]
+    if isinstance(data,dict):
+     comp=data.get("name",p.split("/")[-1]); match_rows=data.get("matches",[])
+    elif isinstance(data,list):
+     comp=p.split("/")[-1].removesuffix(".json"); match_rows=data
+    else:
+     print("WARN unsupported OpenFootball format:",p); continue
+    for i,m in enumerate(match_rows):
+     sc=m.get("score") or {}
+     if isinstance(sc,dict): ft=sc.get("ft") or []
+     elif isinstance(sc,list): ft=sc
+     else: ft=[]
+     hs=ft[0] if len(ft)>0 else None; aws=ft[1] if len(ft)>1 else None
      put("openfootball-json",m.get("id") or f"{p}-{i}",m.get("date"),comp,season,m.get("team1"),m.get("team2"),hs,aws,"final" if hs is not None and aws is not None else "scheduled");total+=1
    except Exception as e:print("WARN",p,e)
   print("OpenFootball files:",len(paths),"matches:",total)
