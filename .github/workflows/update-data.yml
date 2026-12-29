@@ -24,6 +24,7 @@ jobs:
           mkdir -p scripts data
           curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/import_and_export.py -o scripts/import_and_export.py
           curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/scripts/schema.sql -o scripts/schema.sql
+          curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/data/results_overrides.json -o data/results_overrides.json
       - name: Import public datasets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
