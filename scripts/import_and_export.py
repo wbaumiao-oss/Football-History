@@ -122,6 +122,27 @@ def main():
   if old is None or (old["score"]=="—" and item["score"]!="—"):
    merged[key]=item
  matches=sorted(merged.values(),key=lambda m:m["date"],reverse=True)
- OUT.write_text(json.dumps({"generated_at":datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),"match_count":len(matches),"matches":matches},ensure_ascii=False,separators=(",",":")),encoding="utf-8")
- print("Exported:",len(matches));con.close()
+ generated=datetime.now(timezone.utc)
+ OUT.write_text(json.dumps({"generated_at":generated.strftime("%Y-%m-%d %H:%M UTC"),"match_count":len(matches),"matches":matches},ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+ # Audit completed dates with missing scores. Keep a capped sample in the report,
+ # while preserving exact totals and competition/year breakdowns.
+ cutoff=generated.date().isoformat()
+ missing=[m for m in matches if m["date"] < cutoff and m["score"]=="—"]
+ by_comp={}
+ by_year={}
+ for m in missing:
+  by_comp[m["comp"]]=by_comp.get(m["comp"],0)+1
+  year=m["date"][:4]
+  by_year[year]=by_year.get(year,0)+1
+ report={"generated_at":generated.strftime("%Y-%m-%d %H:%M UTC"),
+         "cutoff_exclusive":cutoff,"past_matches_total":sum(1 for m in matches if m["date"]<cutoff),
+         "past_matches_missing_score":len(missing),
+         "missing_by_year":dict(sorted(by_year.items())),
+         "missing_by_competition":dict(sorted(by_comp.items(),key=lambda x:(-x[1],x[0]))),
+         "missing_sample":missing[:1000]}
+ (ROOT/"data/missing-results-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+ print("Exported:",len(matches))
+ print("Past matches without score:",len(missing),"of",report["past_matches_total"])
+ print("Missing report written: data/missing-results-report.json")
+ con.close()
 if __name__=="__main__":main()
