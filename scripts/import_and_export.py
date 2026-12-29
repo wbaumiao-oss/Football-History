@@ -103,8 +103,20 @@ def main():
  try:
   overrides=json.loads((ROOT/"data/results_overrides.json").read_text(encoding="utf-8"))
   for r in overrides:
-   put("official-results-correction",r.get("id"),r.get("date"),r.get("competition"),r.get("season"),
-       r.get("home_team"),r.get("away_team"),r.get("home_score"),r.get("away_score"),r.get("status","final"))
+   # Reconcile the verified fixture against every provider row, even when an
+   # upstream feed supplied a wrong date or left the match marked scheduled.
+   # This prevents stale duplicate fixtures surviving beside the corrected row.
+   home=r.get("home_team"); away=r.get("away_team")
+   season=r.get("season")
+   if home and away:
+    con.execute("""UPDATE matches SET match_date=?,competition=?,season=?,home_score=?,away_score=?,status='final',updated_at=?
+                   WHERE lower(home_team)=lower(?) AND lower(away_team)=lower(?)
+                   AND (season=? OR season=? OR season IS NULL OR season='')""",
+                (r.get("date"),r.get("competition"),season,r.get("home_score"),r.get("away_score"),
+                 datetime.now(timezone.utc).isoformat(),home,away,season,season.replace("/","-") if season else season))
+   put("official-results-correction",r.get("id"),r.get("date"),r.get("competition"),season,
+       home,away,r.get("home_score"),r.get("away_score"),r.get("status","final"))
+  con.commit()
   print("Official result corrections:",len(overrides))
  except Exception as e:print("WARN official result corrections:",e)
 
