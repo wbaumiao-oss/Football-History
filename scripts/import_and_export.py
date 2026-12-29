@@ -151,7 +151,7 @@ def main():
          "past_matches_missing_score":len(missing),
          "missing_by_year":dict(sorted(by_year.items())),
          "missing_by_competition":dict(sorted(by_comp.items(),key=lambda x:(-x[1],x[0]))),
-         "missing_sample":missing[:1000]}
+         "missing_matches":missing,"missing_sample":missing[:1000]}
  (ROOT/"data/missing-results-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
  print("Exported:",len(matches))
  print("Past matches without score:",len(missing),"of",report["past_matches_total"])
