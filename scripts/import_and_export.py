@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import csv,io,json,os,sqlite3,urllib.request,time,zipfile
+import csv,io,json,os,sqlite3,urllib.request,time,zipfile,re,unicodedata
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; DB=ROOT/"data/football_history.sqlite3"; OUT=ROOT/"data/matches.json"
@@ -9,7 +9,7 @@ def get(url):
  token=os.environ.get("GITHUB_TOKEN")
  if token:headers["Authorization"]="Bearer "+token
  req=urllib.request.Request(url,headers=headers)
- with urllib.request.urlopen(req,timeout=45) as r:return r.read()
+ with urllib.request.urlopen(req,timeout=120) as r:return r.read()
 def main():
  DB.parent.mkdir(exist_ok=True); con=sqlite3.connect(DB); con.executescript((ROOT/"scripts/schema.sql").read_text())
  def put(src,mid,date,comp,season,home,away,hs,aws,status="final"):
@@ -69,9 +69,39 @@ def main():
   print("OpenLigaDB current-season leagues:",league_total,"matches:",total)
  except Exception as e:print("WARN OpenLigaDB:",e)
 
+ # Supplemental recent results: CC BY 4.0 dataset, 92 leagues / 42 countries.
+ # It contains completed matches from 2023-2026; use it to fill gaps and broaden coverage.
+ try:
+  raw=get("https://raw.githubusercontent.com/ddevetak/football-results-dataset/main/football_results.csv")
+  rows=csv.DictReader(io.StringIO(raw.decode("utf-8-sig")))
+  n=0
+  for i,r in enumerate(rows):
+   d=(r.get("match_date") or "").strip()[:10]
+   h=(r.get("home_team") or "").strip(); a=(r.get("away_team") or "").strip()
+   try: hs=int(r.get("home_goals","")); aws=int(r.get("away_goals",""))
+   except (ValueError,TypeError): continue
+   league=(r.get("league_name") or r.get("league") or "Football")
+   season=(r.get("season") or "")
+   mid="|".join((d, r.get("league",""), h, a))
+   put("football-charts-cc-by",mid,d,league,season,h,a,hs,aws,"final")
+   n+=1
+  print("Football-Charts CC BY 4.0 matches:",n)
+ except Exception as e:print("WARN Football-Charts results dataset:",e)
+
  con.commit()
  rows=con.execute("SELECT match_date,competition,home_team,away_team,home_score,away_score,status,season,source FROM matches WHERE match_date>='1950-01-01' ORDER BY match_date DESC").fetchall()
- matches=[{"date":d,"comp":c,"home":h,"away":a,"score":f"{hs} – {aws}" if hs is not None and aws is not None else "—","status":s,"season":se,"source":so} for d,c,h,a,hs,aws,s,se,so in rows]
+ def norm(v):
+  v=unicodedata.normalize("NFKD",str(v or "")).encode("ascii","ignore").decode().lower()
+  return re.sub(r"[^a-z0-9]+","",v)
+ # Collapse duplicate rows from multiple providers, keeping a verified score over a blank fixture.
+ merged={}
+ for d,c,h,a,hs,aws,s,se,so in rows:
+  key=(d,norm(h),norm(a))
+  item={"date":d,"comp":c,"home":h,"away":a,"score":f"{hs} – {aws}" if hs is not None and aws is not None else "—","status":s,"season":se,"source":so}
+  old=merged.get(key)
+  if old is None or (old["score"]=="—" and item["score"]!="—"):
+   merged[key]=item
+ matches=sorted(merged.values(),key=lambda m:m["date"],reverse=True)
  OUT.write_text(json.dumps({"generated_at":datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),"match_count":len(matches),"matches":matches},ensure_ascii=False,separators=(",",":")),encoding="utf-8")
  print("Exported:",len(matches));con.close()
 if __name__=="__main__":main()
