@@ -29,6 +29,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/import_and_export.py
+      - name: Upload missing-results audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: missing-results-audit
+          path: data/missing-results-report.json
+          retention-days: 30
       - name: Publish archive through GitHub Contents API
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
