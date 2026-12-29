@@ -88,6 +88,16 @@ def main():
   print("Football-Charts CC BY 4.0 matches:",n)
  except Exception as e:print("WARN Football-Charts results dataset:",e)
 
+ # Verified official corrections for fixtures whose upstream feeds still say "scheduled".
+ # Each entry is manually checked against the cited official match report.
+ try:
+  overrides=json.loads((ROOT/"data/results_overrides.json").read_text(encoding="utf-8"))
+  for r in overrides:
+   put("official-results-correction",r.get("id"),r.get("date"),r.get("competition"),r.get("season"),
+       r.get("home_team"),r.get("away_team"),r.get("home_score"),r.get("away_score"),r.get("status","final"))
+  print("Official result corrections:",len(overrides))
+ except Exception as e:print("WARN official result corrections:",e)
+
  con.commit()
  rows=con.execute("SELECT match_date,competition,home_team,away_team,home_score,away_score,status,season,source FROM matches WHERE match_date>='1950-01-01' ORDER BY match_date DESC").fetchall()
  def norm(v):
