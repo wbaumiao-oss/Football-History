@@ -31,6 +31,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/import_and_export.py
+      - name: Import 2026/27 global league coverage
+        run: python scripts/import_open_matchday.py
+      - name: Upload source coverage audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-coverage-audit
+          path: data/source-coverage-report.json
+          retention-days: 30
       - name: Upload missing-results audit
         uses: actions/upload-artifact@v4
         with:
