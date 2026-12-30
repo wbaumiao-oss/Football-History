@@ -234,14 +234,13 @@ def main():
 2024/25|2025-05-24|BOL|GEN|1|3
 2024/25|2025-05-23|NAP|CAG|2|0
 2024/25|2025-05-23|COM|INT|0|2"""
-  con.create_function("norm_team",1,lambda v: re.sub(r"[^a-z0-9]+","",unicodedata.normalize("NFKD",str(v or "")).encode("ascii","ignore").decode().lower()))
   extra_count=0; reconciled_rows=0; unmatched_rows=[]
   for line in verified_rows.strip().splitlines():
    season,date,hcode,acode,hs,aws=line.split("|")
    home=team_codes[hcode]; away=team_codes[acode]
    start=season[:4]; end=str(int(start)+1)
    cur=con.execute("""UPDATE matches SET match_date=?,competition='Italian Serie A',season=?,home_score=?,away_score=?,status='final',updated_at=?
-                      WHERE norm_team(home_team)=norm_team(?) AND norm_team(away_team)=norm_team(?)
+                      WHERE home_team=? AND away_team=?
                       AND (season=? OR season=? OR season IS NULL OR season=''
                            OR (match_date>=? AND match_date<?))""",
                    (date,season,int(hs),int(aws),datetime.now(timezone.utc).isoformat(),
