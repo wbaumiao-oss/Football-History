@@ -1,0 +1,34 @@
+name: Package Football History
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'styles.css'
+      - 'data/**'
+      - 'scripts/**'
+      - 'README.md'
+      - 'SOURCES.md'
+      - '.github/workflows/package.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Build distributable ZIP
+        run: |
+          zip -r Football_History_Pacchetto_2026-12-30.zip \
+            index.html app.js styles.css data scripts README.md SOURCES.md .github/workflows/update-data.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Football-History-package
+          path: Football_History_Pacchetto_2026-12-30.zip
+          retention-days: 30
