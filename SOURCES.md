@@ -8,3 +8,6 @@ La copertura non è completa di tutti i campionati, divisioni, squadre, categori
 - [Football-Charts – Football Results Dataset](https://github.com/ddevetak/football-results-dataset): risultati recenti per 92 leghe in 42 paesi (stagioni 2023–2026), licenza CC BY 4.0. Importato come fonte supplementare e deduplicato per data e squadre; attribuzione a Damir Devetak / football-charts.com.
 
 - Correzioni puntuali dei risultati: referti e match center ufficiali dei club/organizzatori. Ogni voce in `data/results_overrides.json` riporta la fonte ufficiale utilizzata; i punteggi non vengono dedotti.
+
+- Serie A 2026/27 (giornate 6-16): risultati riconciliati con i comunicati ufficiali del Giudice Sportivo della Lega Serie A n. 55, 56, 60, 63, 66, 73, 76 e 85, oltre ai calendari/risultati ufficiali delle squadre per le giornate precedenti. I riferimenti ai comunicati sono conservati nel codice di importazione.
+- Serie A 2024/25, 38ª giornata: risultati verificati con [Ahram Online](https://english.ahram.org.eg/NewsContentP/6/546720/Sports/Italy-Serie-A-results-amp%3B-fixtures-Final-matchday.aspx) e [Football Italia](https://football-italia.net/serie-a-results/?season=2024).
