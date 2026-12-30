@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import csv,io,json,os,sqlite3,urllib.request,time,zipfile,re,unicodedata
+import csv,io,json,os,sqlite3,urllib.request,urllib.parse,time,zipfile,re,unicodedata
 from datetime import datetime,timezone
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]; DB=ROOT/"data/football_history.sqlite3"; OUT=ROOT/"data/matches.json"
@@ -66,7 +66,9 @@ def main():
    if key in seen:continue
    seen.add(key); league_total+=1
    try:
-    data=json.loads(get(f"https://api.openligadb.de/getmatchdata/{shortcut}/{league_season}"))
+    encoded_shortcut=urllib.parse.quote(str(shortcut),safe="")
+    encoded_season=urllib.parse.quote(str(league_season),safe="")
+    data=json.loads(get(f"https://api.openligadb.de/getmatchdata/{encoded_shortcut}/{encoded_season}"))
     for m in data:
      res=m.get("matchResults") or []
      fin=next((x for x in res if x.get("resultTypeID")==2),res[-1] if res else {})
